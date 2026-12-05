@@ -9,7 +9,7 @@
 ## 快速启动
 
 ```bash
-git clone https://github.com/pokerdawn666/Longevity-game.git
+git clone https://github.com/PokerDawn/Longevity-game.git
 cd Longevity-game
 npm install
 npm run dev
