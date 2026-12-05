@@ -1,0 +1,25 @@
+import { chromium } from 'playwright'
+const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const page = await browser.newPage({ viewport: { width: 1280, height: 760 } })
+const errors = []
+page.on('pageerror', e => errors.push('PAGEERROR: ' + e.message))
+page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE: ' + m.text()) })
+await page.goto('http://127.0.0.1:5273/', { waitUntil: 'networkidle' })
+await page.waitForTimeout(1800)
+await page.locator('[data-name]').fill('死测')
+await page.locator('[data-pwd]').fill('1234')
+await page.locator('[data-go]').click(); await page.waitForTimeout(700)
+await page.locator('[data-cls="tixiu"]').click(); await page.waitForTimeout(1400)
+const b = await page.locator('canvas').boundingBox()
+await page.mouse.click(b.x + b.width * 152 / 640, b.y + b.height * 244 / 360)
+await page.waitForTimeout(2200)
+
+await page.evaluate(() => {
+  const s = window.__game.scene.getScene('Battle')
+  s.player.takeDamage(9999, { fromX: s.player.x + 50, knock: 100 })
+})
+await page.waitForTimeout(1800)
+await page.screenshot({ path: 'tools/shots/15-defeat.png' })
+console.log('defeat panel:', await page.evaluate(() => document.body.innerText.includes('气')))
+console.log('errors:', errors.length ? errors.slice(0,5).join('\n') : '(none)')
+await browser.close()
