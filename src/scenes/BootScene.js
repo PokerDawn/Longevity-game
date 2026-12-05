@@ -145,6 +145,9 @@ export default class BootScene extends Phaser.Scene {
     AI_CHARS.forEach(([file, , ,]) => {
       this.load.image('ai_' + file, `${import.meta.env.BASE_URL || './'}assets/chars/${file}.png`)
     })
+    this.load.spritesheet('jianxiu_tianjianzhui',
+      `${import.meta.env.BASE_URL || './'}assets/chars/jianxiu_tianjianzhui.png`,
+      { frameWidth: 224, frameHeight: 224 })
     // 三职业 2×2 动作序列帧（跑动1 / 跑动2 / 跳跃 / 攻击）
     for (const [cls, texKey] of [['tixiu', 'player'], ['jianxiu', 'jianxiu'], ['lingxiu', 'lingxiu']]) {
       this.load.image(`ai_anim_${texKey}`, `${import.meta.env.BASE_URL || './'}assets/chars/${cls}_anim.png`)

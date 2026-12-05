@@ -62,7 +62,7 @@ export function logout() {
 }
 
 // 技能等级：0 = 未学习，1~10 = 已学习；四主动 U/I/O/L，大招 ULT（空格）
-const DEFAULT_SKILL_LV = { U: 1, I: 0, O: 0, L: 0, ULT: 0 }
+const DEFAULT_SKILL_LV = { U: 1, I: 0, O: 0, L: 0, Q: 1, ULT: 0 }
 
 const DEFAULT_FABAO = { active: null, owned: {} }
 

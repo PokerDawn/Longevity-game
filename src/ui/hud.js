@@ -23,7 +23,7 @@ export default class BattleHUD {
     this.onExit = opts.onExit
     this.onOpenPanel = opts.onOpenPanel
     this.cls = CLASSES[opts.clsId] || CLASSES.tixiu
-    this.skillLv = Object.assign({ U: 1, I: 0, O: 0, L: 0, ULT: 0 }, opts.skillLv || {})
+    this.skillLv = Object.assign({ U: 1, I: 0, O: 0, L: 0, Q: 1, ULT: 0 }, opts.skillLv || {})
     this.fabao = opts.fabao || null
     const initFbId = this.fabao?.fabaoId || this.fabao?.active || null
     this.slots = skillListOf(this.cls.id)
@@ -128,7 +128,7 @@ export default class BattleHUD {
   }
 
   refreshSkills(skillLv, fabao) {
-    this.skillLv = Object.assign({ U: 1, I: 0, O: 0, L: 0, ULT: 0 }, skillLv || {})
+    this.skillLv = Object.assign({ U: 1, I: 0, O: 0, L: 0, Q: 1, ULT: 0 }, skillLv || {})
     if (fabao !== undefined) this.fabao = fabao
     this.$skills.forEach((el) => {
       const slot = el.dataset.k

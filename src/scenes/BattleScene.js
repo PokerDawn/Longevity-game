@@ -86,7 +86,7 @@ export default class BattleScene extends Phaser.Scene {
     this.keys = this.input.keyboard.addKeys({
       left: 'A', right: 'D', up: 'W', down: 'S',
       jump: 'K', atk: 'J', shift: 'SHIFT',
-      s1: 'U', s2: 'I', s3: 'O', s4: 'L',
+      s1: 'U', s2: 'I', s3: 'O', s4: 'L', s5: 'Q',
       ult: 'SPACE', fabao: 'H'
     })
     // 方向键也支持
@@ -214,7 +214,7 @@ export default class BattleScene extends Phaser.Scene {
       this.player.hp = Math.max(1, Math.min(nextStats.hpMax, Math.round(nextStats.hpMax * hpPct)))
       this.player.mpMax = nextStats.mpMax
       this.player.mp = Math.min(nextStats.mpMax, this.player.mp)
-      this.player.skillLv = Object.assign({ U: 1, I: 0, O: 0, L: 0, ULT: 0 }, s.skillLv || {})
+      this.player.skillLv = Object.assign({ U: 1, I: 0, O: 0, L: 0, Q: 1, ULT: 0 }, s.skillLv || {})
       this.player.fabao = s.equip?.fabao || s.fabao
     }
     this.hud?.refreshSkills(s.skillLv, s.equip?.fabao || s.fabao)
@@ -631,7 +631,7 @@ export default class BattleScene extends Phaser.Scene {
       up: k.up.isDown || this.cursors.up.isDown ? { isDown: true } : { isDown: false },
       down: k.down.isDown || this.cursors.down.isDown ? { isDown: true } : { isDown: false },
       atk: k.atk, shift: k.shift,
-      s1: k.s1, s2: k.s2, s3: k.s3, s4: k.s4,
+      s1: k.s1, s2: k.s2, s3: k.s3, s4: k.s4, s5: k.s5,
       ult: k.ult
     }
     // JustDown 需要真实 key 对象，这里单独处理跳跃
@@ -1347,6 +1347,14 @@ export default class BattleScene extends Phaser.Scene {
       alpha: 0,
       duration: 420, ease: 'Quad.easeOut', onComplete: () => r.destroy()
     })
+  }
+
+  skySwordImpact(x, y) {
+    this.fxPillar(x, y, 0x79cfff, 270, 260, 0.6)
+    this.fxCrack(x, y + 2, 0x72b8f7, 1.65, 780, 0.82)
+    this.ring(x, y - 3, 2.35, 0x6fc8ff)
+    this.hitSpark(x, y - 10, true, 12)
+    this.fxEmbers(x, y - 6, 15, 0x79caff, 125, 92)
   }
 
   dashTrail(p) {

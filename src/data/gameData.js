@@ -141,6 +141,7 @@ export const CLASSES = {
       U: { id: 'jianqi', name: '剑气斩', desc: '斩出一道穿透多人的寒芒剑气，空中亦可施放', type: 'projectile', mult: 1.5, speed: 660, pierce: 3, cd: 3600, mp: 16, startup: 120, active: 80, recover: 150, color: 0xbfe4ff, poise: 14, unlockLv: 1, learnCost: 0 },
       I: { id: 'yujian', name: '御剑术', desc: '化剑疾冲穿刺，期间附带无敌帧并可迅速衔接连招', type: 'dash', mult: 1.6, dist: 220, cd: 5800, mp: 20, startup: 100, active: 150, recover: 120, knock: 240, iframe: 200, poise: 16, unlockLv: 2, learnCost: 120 },
       O: { id: 'wanjian', name: '万剑归宗', desc: '召六柄飞剑脱手绕身旋斩 1.2 秒，期间可自由移动出招', type: 'orbit', mult: 0.72, count: 6, radius: 104, dur: 1200, cd: 11000, mp: 32, startup: 160, active: 80, recover: 120, poise: 4, unlockLv: 3, learnCost: 220 },
+      Q: { id: 'tianjianzhui', name: '天剑坠', desc: '举剑蓄力，指向前方召落蓝色巨剑，震击落点附近敌人', type: 'nova', mult: 2.6, radius: 125, atRange: 240, cd: 8500, mp: 22, startup: 520, dropTime: 280, active: 430, recover: 200, knock: 190, poise: 24, unlockLv: 1, learnCost: 0 },
       L: { id: 'jianxin', name: '剑心通明', desc: '瞬发澄澈剑心，暴击率 +45%、暴击伤害 +25%', type: 'buffCrit', critAdd: 0.45, critMultAdd: 0.25, dur: 5500, cd: 15000, mp: 26, startup: 0, recover: 0, poise: 0, unlockLv: 5, learnCost: 360 }
     },
     ult: { id: 'tianwai', name: '天外飞仙', desc: '飞剑破空连斩，倾泻纵横剑痕', type: 'dashStrike', dist: 300, hits: 10, mult: 0.72, startup: 180, recover: 280, poise: 0, unlockLv: 4, learnCost: 400 }
@@ -199,6 +200,7 @@ export function skillListOf(clsId) {
   const c = CLASSES[clsId]
   if (!c) return []
   const out = ['U', 'I', 'O', 'L'].map((k) => ({ slot: k, key: k, ...c.skills[k] }))
+  if (c.skills.Q) out.push({ slot: 'Q', key: 'Q', ...c.skills.Q })
   out.push({ slot: 'ULT', key: '空格', ...c.ult, isUlt: true })
   return out
 }

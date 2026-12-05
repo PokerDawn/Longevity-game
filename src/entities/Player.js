@@ -8,6 +8,13 @@ import { play } from '../core/audio.js'
 const AIR_ATK = { startup: 90, active: 9999, recover: 120, mult: 1.2, knock: 120, stop: 60, reach: 60, height: 56 }
 const UP_ATK = { startup: 120, active: 90, recover: 180, mult: 1.1, knock: 40, stop: 55, reach: 48, height: 70, launch: 420 }
 
+// Pose thresholds in milliseconds, measured from the start of each skill phase.
+const SKY_SWORD_POSES = {
+  startup: [[0, 0], [60, 1], [135, 2], [220, 3], [330, 4], [440, 5]],
+  active: [[0, 6], [55, 7], [110, 8], [315, 9]],
+  recover: [[0, 10], [95, 11]]
+}
+
 export default class Player extends Phaser.Physics.Arcade.Sprite {
   constructor(scene, x, y, stats, clsId = 'tixiu', skillLv = {}, fabao = null) {
     const cls = CLASSES[clsId] || CLASSES.tixiu
@@ -17,7 +24,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.clsId = cls.id
     this.clsDef = cls
-    this.skillLv = Object.assign({ U: 1, I: 0, O: 0, L: 0, ULT: 0 }, skillLv || {})
+    this.skillLv = Object.assign({ U: 1, I: 0, O: 0, L: 0, Q: 1, ULT: 0 }, skillLv || {})
     this.fabao = fabao
     this.fabaoCd = 0
 
@@ -125,7 +132,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     this.inputAtk = Phaser.Input.Keyboard.JustDown(keys.atk)
     this.inputUlt = keys.ult && Phaser.Input.Keyboard.JustDown(keys.ult)
     this.inputSkill = null
-    for (const [slot, key] of [['U', keys.s1], ['I', keys.s2], ['O', keys.s3], ['L', keys.s4]]) {
+    for (const [slot, key] of [['U', keys.s1], ['I', keys.s2], ['O', keys.s3], ['L', keys.s4], ['Q', keys.s5]]) {
       if (key && Phaser.Input.Keyboard.JustDown(key)) { this.inputSkill = slot; break }
     }
     // 大招是保命键，缓冲给宽一点：收招/硬直里按下去也算数
@@ -592,7 +599,15 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       if (s.type === 'dash') {
         this.setVelocityX(this.facing * (s.dist / Math.max(0.08, s.active / 1000)) * 0.72)
       }
-      if (s.type === 'melee' || s.type === 'nova') this.checkSkillHit(s)
+      if (s.id === 'tianjianzhui') {
+        if (this.skillTimer >= s.dropTime && !this.skySwordLanded) {
+          this.skySwordLanded = true
+          this.checkSkillHit(s)
+          this.scene.skySwordImpact(this.novaX, this.skySwordY)
+          this.scene.shake(360, 0.013)
+          play('quake')
+        }
+      } else if (s.type === 'melee' || s.type === 'nova') this.checkSkillHit(s)
       if (s.type === 'orbit') this.tickOrbit(s)
       if (this.skillTimer >= s.active) {
         this.skillPhase = 'recover'
@@ -638,6 +653,20 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     const fx = this.clsDef.fx || { main: 0xffe0a8, sub: 0xff8a4a }
 
     this.novaX = this.findNovaX(s)
+    if (s.id === 'tianjianzhui') {
+      this.novaX = Phaser.Math.Clamp(this.novaX, 26, this.scene.worldW - 26)
+      this.skySwordY = GROUND_Y
+      for (const solid of this.scene.solids) {
+        const bounds = solid.getBounds()
+        if (this.novaX >= bounds.left && this.novaX <= bounds.right &&
+          bounds.top >= this.y - 28 && bounds.top < this.skySwordY) {
+          this.skySwordY = bounds.top
+        }
+      }
+      this.skySwordLanded = false
+      play('swing', true)
+      return
+    }
     // 特效全交给 BattleScene.castFx：一个技能 = 一组叠加的光效/碎屑/光柱
     this.fireSkillFx(s, s.atRange ? this.novaX : this.x)
 
@@ -809,7 +838,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
   skillRect(s) {
     if (s.type === 'nova') {
       const cx = s.atRange ? (this.novaX ?? (this.x + this.facing * s.atRange)) : this.x
-      return new Phaser.Geom.Circle(cx, this.y - 20, s.radius || 120)
+      const floorY = s.id === 'tianjianzhui' ? this.skySwordY : this.y
+      return new Phaser.Geom.Circle(cx, floorY - 20, s.radius || 120)
     }
     const w = s.range || s.radius || 120
     const h = 70
@@ -1094,6 +1124,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   die() {
+    this.skySwordFx?.clear()
     this.dead = true
     this.hp = 0
     this.state = 'dead'
@@ -1102,6 +1133,76 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     this.setTint(0x8a8a8a)
     play('defeat')
     this.scene.onPlayerDead?.()
+  }
+
+  drawSkySword() {
+    const s = this.skill
+    if (this.state !== 'skill' || s?.id !== 'tianjianzhui' || this.skillPhase === 'recover') {
+      this.skySwordFx?.clear()
+      return
+    }
+
+    const g = this.skySwordFx ??= this.scene.add.graphics().setDepth(27)
+    g.clear()
+    if (this.skillPhase === 'startup') {
+      const charge = Phaser.Math.Clamp(this.skillTimer / s.startup, 0, 1)
+      g.lineStyle(2, 0x70cfff, charge * 0.7)
+      g.strokeEllipse(this.x, this.y - 2, 47 + charge * 35, 13 + charge * 5)
+      for (let i = 0; i < 6; i++) {
+        const angle = i * Math.PI / 3 + charge * 4
+        const px = this.x + Math.cos(angle) * (32 - charge * 15)
+        const py = this.y - 14 - charge * 57 + Math.sin(angle) * 7
+        g.fillStyle(i % 2 ? 0x6ccfff : 0xc1f4ff, charge * 0.75)
+        g.fillCircle(px, py, 1.5 + charge)
+      }
+      return
+    }
+
+    const progress = Phaser.Math.Clamp(this.skillTimer / s.dropTime, 0, 1)
+    const tipY = this.skySwordY - (1 - progress * progress) * 630
+    const x = this.novaX
+    const y = this.skySwordY - 2
+    const fade = Phaser.Math.Clamp((this.skillTimer - s.dropTime) / (s.active - s.dropTime), 0, 1)
+    const alpha = 1 - fade
+    const shoulder = tipY - 222
+
+    // Ground mark narrows into the point of contact while the blade is still overhead.
+    if (!this.skySwordLanded) {
+      g.lineStyle(2, 0x70ccff, 0.35 + progress * 0.5)
+      g.strokeEllipse(x, y, 186 - progress * 58, 29 - progress * 8)
+      g.strokeEllipse(x, y, 68 - progress * 35, 12)
+      g.lineBetween(x - 104, y, x - 78, y)
+      g.lineBetween(x + 78, y, x + 104, y)
+    }
+
+    for (let i = -2; i <= 2; i++) {
+      const streakX = x + i * 24
+      g.lineStyle(i === 0 ? 7 : 2, i % 2 ? 0x9eeaff : 0x398af4, alpha * (0.2 + progress * 0.35))
+      g.lineBetween(streakX, shoulder - 80 - Math.abs(i) * 17, streakX, tipY - 45 - Math.abs(i) * 18)
+    }
+
+    g.lineStyle(15, 0x347ff5, alpha * 0.23)
+    g.lineBetween(x, shoulder - 18, x, tipY - 10)
+    const blade = [{ x: x - 23, y: shoulder }, { x: x + 23, y: shoulder },
+      { x: x + 18, y: tipY - 45 }, { x, y: tipY }, { x: x - 18, y: tipY - 45 }]
+    g.fillStyle(0x1e5ebd, alpha)
+    g.fillPoints(blade, true)
+    g.fillStyle(0x75cbff, alpha)
+    g.fillPoints([{ x, y: shoulder + 10 }, { x: x + 23, y: shoulder },
+      { x: x + 18, y: tipY - 45 }, { x, y: tipY }], true)
+    g.lineStyle(2, 0xc6f6ff, alpha)
+    g.strokePoints(blade, true)
+    g.lineBetween(x, shoulder + 15, x, tipY - 15)
+
+    g.fillStyle(0x244b8f, alpha)
+    g.fillRoundedRect(x - 8, shoulder - 59, 16, 47, 4)
+    g.fillStyle(0x5aa9eb, alpha)
+    g.fillPoints([{ x: x - 46, y: shoulder - 28 }, { x, y: shoulder - 15 },
+      { x: x + 46, y: shoulder - 28 }, { x: x + 34, y: shoulder - 9 },
+      { x, y: shoulder + 5 }, { x: x - 34, y: shoulder - 9 }], true)
+    g.fillStyle(0xe7fcff, alpha)
+    g.fillCircle(x, shoulder - 59, 7)
+    g.fillTriangle(x - 7, shoulder - 11, x + 7, shoulder - 11, x, shoulder + 3)
   }
 
   // ---------------- 表现 ----------------
@@ -1131,11 +1232,21 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       const frame = Math.floor(this.animT / 170) % 2 === 0 ? 'run1' : 'run2'
       wantTex = `${baseTex}_${frame}`
     }
+    let frame
+    if (this.state === 'skill' && this.skill?.id === 'tianjianzhui' &&
+      this.scene.textures.exists('jianxiu_tianjianzhui')) {
+      wantTex = 'jianxiu_tianjianzhui'
+      for (const [time, pose] of SKY_SWORD_POSES[this.skillPhase]) {
+        if (time > this.skillTimer) break
+        frame = pose
+      }
+    }
     const finalTex = this.scene.textures.exists(wantTex) ? wantTex : baseTex
-    if (this.texture?.key !== finalTex) {
-      this.setTexture(finalTex)
+    const textureChanged = this.texture?.key !== finalTex
+    if (textureChanged || (frame !== undefined && this.frame.name !== frame)) {
+      this.setTexture(finalTex, frame)
       // 必须用未缩放的 sourceWidth / sourceHeight 重算 offset，避免碰撞体下移导致角色浮空！
-      if (this.body) {
+      if (textureChanged && this.body) {
         const bw = this.body.sourceWidth || this.body.width
         const bh = this.body.sourceHeight || this.body.height
         this.body.setOffset(Math.round((this.width - bw) / 2), this.height - bh)
@@ -1158,6 +1269,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.setScale(sx / ART, sy / ART)
     this.setRotation(rot)
+    this.drawSkySword()
 
     // 护盾光环
     if (this.shield > 0) {
